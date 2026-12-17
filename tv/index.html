@@ -167,6 +167,24 @@ h2,.h2{font-family:Baloo;font-weight:800;font-size:60px;line-height:1.05;margin:
 /* Sonido en el navegador */
 #snd{position:absolute;right:64px;bottom:60px;z-index:15;border:0;border-radius:999px;background:#FFC845;color:#1C1430;
   font:800 30px Nunito,system-ui,sans-serif;padding:18px 34px;cursor:pointer;box-shadow:0 12px 30px rgba(0,0,0,.4)}
+/* Sala de espera: fichas de jugador con sus números */
+.wait{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;height:100%}
+.wait .dots span{animation:blink 1.4s infinite both}.wait .dots span:nth-child(2){animation-delay:.2s}.wait .dots span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,80%,100%{opacity:.2}40%{opacity:1}}
+.mode.pending .e{background:#2A1F45;animation:spin 3s ease-in-out infinite}
+@keyframes spin{0%,70%{transform:rotate(0)}85%{transform:rotate(20deg)}100%{transform:rotate(0)}}
+.lcards{display:grid;gap:18px;margin-top:22px}
+.card{background:rgba(42,31,69,.92);border-radius:28px;padding:16px 18px;display:flex;gap:16px;align-items:center;position:relative;min-width:0}
+.card.top{background:linear-gradient(135deg,rgba(255,200,69,.28),rgba(42,31,69,.92) 60%);border:3px solid rgba(255,200,69,.7)}
+.card.new{animation:pop .7s both}
+.card .crown{position:absolute;left:8px;top:-22px;font-size:40px;transform:rotate(-18deg)}
+.card .nm{font-size:30px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .tt{font-size:22px;color:#7FD3C4;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .ns{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:22px;color:#C9C1DE;margin-top:4px;white-space:nowrap}
+.card .ns b{color:#FFC845;font-family:Baloo;font-size:28px;font-weight:800}
+.card .ph{font-size:20px;color:#B9AFD0}
+.mode.sm .e{width:130px;height:130px;font-size:76px}.mode.sm h1{font-size:64px;margin:0}.mode.sm .sub{font-size:28px;margin-top:6px}
+.lcards.sm{gap:14px;margin-top:14px}.lcards.xs{gap:10px}.lcards.xs .tt{display:none}.lcards.xs .card{padding:8px 10px}.lcards.xs .av{width:48px!important;height:48px!important;font-size:24px!important}.lcards.sm .card{padding:10px 12px;gap:10px}.lcards.sm .nm{font-size:24px}.lcards.sm .tt{font-size:18px}.lcards.sm .ns{font-size:18px;gap:2px 10px}.lcards.sm .ns b{font-size:22px}
 </style>
 </head>
 <body>
@@ -259,21 +277,48 @@ function qrSvg(rows) {
   return '<svg viewBox="0 0 ' + n + " " + n + '" shape-rendering="crispEdges"><path fill="#1C1430" d="' + d + '"/></svg>';
 }
 
+var seenCards = {};
 function sceneLobby() {
-  var ps = S.players.map(function (p) { return person(p, { size: 120, below: S.scoring && p.score ? '<div class="yellow" style="font-size:26px">' + p.score + " pts</div>" : "" }); }).join("");
-  var left = '<div style="flex:1;display:flex;flex-direction:column;gap:44px">' +
-    '<div class="mode"><div class="e">' + S.modeEmoji + '</div><div><div class="label">' + T("Modo de juego", "Game mode") + '</div><h1>' + esc(S.modeLabel) + '</h1><p class="sub">' + esc(S.modeDesc) + "</p></div></div>" +
-    '<div><div class="label">' + T("Jugadores", "Players") + " · " + S.players.length + '</div><div class="ppl">' + (ps || '<p class="sub">' + T("Todavía no hay nadie.", "Nobody yet.") + "</p>") + "</div></div></div>";
+  var lb = S.lobby || { stage: "setup", modePending: false };
+  if (lb.stage === "home") {
+    seenCards = {};
+    return '<div class="wait"><img class="mascot" src="' + IMG.icon + '" style="width:340px;border-radius:84px" alt="">' +
+      '<div class="big" style="font-size:110px;margin-top:40px">' + T("¡Bienvenidos a Topo!", "Welcome to Topo!") + "</div>" +
+      '<p class="sub" style="font-size:44px">' + T("Esperando jugadores", "Waiting for players") + '<span class="dots"><span>.</span><span>.</span><span>.</span></span></p>' +
+      '<p class="sub">' + T("Pulsa «¡JUGAR!» en el móvil para empezar.", "Tap “PLAY!” on the phone to start.") + "</p></div>";
+  }
+  var mode = lb.modePending
+    ? '<div class="mode pending"><div class="e">🎲</div><div><div class="label">' + T("Modo de juego", "Game mode") + '</div><h1>' + T("Por elegir", "To be chosen") +
+      '</h1><p class="sub">' + T("El anfitrión lo elige en el paso 2.", "The host picks it in step 2.") + "</p></div></div>"
+    : '<div class="mode"><div class="e">' + S.modeEmoji + '</div><div><div class="label">' + T("Modo de juego", "Game mode") + '</div><h1>' + esc(S.modeLabel) + '</h1><p class="sub">' + esc(S.modeDesc) + "</p></div></div>";
+  var n = S.players.length, ps = S.pstats || {};
+  var cols = n <= 4 ? 2 : n <= 9 ? 3 : n <= 12 ? 4 : 5, small = n > 4;
+  var cards = S.players.map(function (p) {
+    var st = ps[p.id] || {}, isNew = !seenCards[p.id];
+    seenCards[p.id] = true;
+    var title = S.lang === "en" ? st.titleEn : st.titleEs;
+    var nums = st.games
+      ? '<div class="ns"><span><b>' + st.points + "</b> " + T("pts", "pts") + "</span><span>🏆 <b>" + st.wins + "</b></span><span>🕵️ <b>" + st.topo + "</b></span>" +
+        (st.acc != null ? "<span>🎯 <b>" + st.acc + "%</b></span>" : "") + "</div>"
+      : '<div class="ph">' + T("¡Primera partida!", "First game!") + "</div>";
+    return '<div class="card' + (st.crown ? " top" : "") + (isNew ? " new" : "") + '">' + (st.crown ? '<div class="crown">👑</div>' : "") +
+      av(p, small ? 64 : 84) + '<div style="min-width:0;flex:1"><div class="nm">' + esc(p.name) + '</div><div class="tt">' + esc(title || "") + "</div>" + nums + "</div></div>";
+  }).join("");
+  if (small) mode = mode.replace('class="mode', 'class="mode sm');
+  var left = '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:' + (small ? 16 : 40) + 'px">' + mode +
+    '<div><div class="label">' + T("Jugadores", "Players") + " · " + n + "</div>" +
+    (n ? '<div class="lcards' + (small ? " sm" : "") + (n > 12 ? " xs" : "") + '" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' + cards + "</div>"
+       : '<p class="sub">' + T("Todavía no hay nadie. ¡Escanead el QR!", "Nobody yet. Scan the QR!") + "</p>") + "</div></div>";
   var right;
   if (S.join) {
-    right = '<div style="width:560px;text-align:center;align-self:center">' +
+    right = '<div style="width:540px;text-align:center;align-self:center;flex:none">' +
       '<div class="qr">' + qrSvg(S.join.qr) + "</div>" +
       '<div class="room">' + T("SALA ", "ROOM ") + esc(S.join.room) + "</div>" +
       '<p class="sub" style="margin-top:6px">' + T("Escanea para jugar con tu móvil", "Scan to play on your phone") + "</p>" +
       '<p class="muted" style="font-size:22px;margin:6px 0 0">' + esc(S.join.url) + "</p></div>";
   } else {
-    right = '<div style="width:520px;text-align:center;align-self:center"><img class="mascot" src="' + IMG.icon + '" style="width:380px;border-radius:90px" alt="">' +
-      '<p class="sub">' + T("Preparando la partida…", "Setting up the game…") + "</p></div>";
+    right = '<div style="width:460px;text-align:center;align-self:center;flex:none"><img class="mascot" src="' + IMG.icon + '" style="width:340px;border-radius:84px" alt="">' +
+      '<p class="sub">' + T("Esperando jugadores…", "Waiting for players…") + "</p></div>";
   }
   return '<div class="cols">' + left + right + "</div>";
 }
@@ -559,7 +604,7 @@ function sceneKey() {
   var k = S.phase + "|" + S.roundNo;
   if (S.phase === "REVEAL" && S.hand) k += "|" + S.hand.id + "|" + S.hand.holding;
   if (S.phase === "CLUES" && S.mode === "EMOJI") k += "|" + (S.emojis ? "all" : "");
-  if (S.phase === "LOBBY") k += "|" + (S.join ? "qr" : "") + "|" + (S.stats ? "st:" + S.stats.title : "");
+  if (S.phase === "LOBBY") k += "|" + (S.join ? "qr" : "") + "|" + (S.stats ? "st:" + S.stats.title : "") + "|" + (S.lobby ? S.lobby.stage : "");
   return k;
 }
 
@@ -569,7 +614,10 @@ function render() {
   if (!S) { html = sceneIdle(); top.hidden = true; }
   else {
     top.hidden = false;
-    document.getElementById("modePill").innerHTML = '<span class="e">' + S.modeEmoji + "</span>" + esc(S.modeLabel);
+    var pend = S.phase === "LOBBY" && S.lobby && S.lobby.modePending && !S.stats;
+    var mp = document.getElementById("modePill");
+    mp.hidden = S.phase === "LOBBY" && S.lobby && S.lobby.stage === "home" && !S.stats;
+    mp.innerHTML = pend ? '<span class="e">🎲</span>' + T("Modo por elegir", "Mode to be chosen") : '<span class="e">' + S.modeEmoji + "</span>" + esc(S.modeLabel);
     var rp = document.getElementById("roundPill");
     rp.hidden = !(S.roundNo > 0 && S.phase !== "LOBBY");
     rp.textContent = T("Ronda ", "Round ") + S.roundNo;
