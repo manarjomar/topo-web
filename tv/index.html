@@ -12,6 +12,10 @@
   Solo muestra lo público: nunca la palabra ni quién es el topo antes de tiempo.
   Fuente: app/src/main/assets/web/tv.html (repo topo). Se copia tal cual a topo-web/tv/index.html.
 -->
+<script>
+// Cast: el SDK se carga de forma síncrona, como pide Google (las teles con Google TV no arrancan bien si se inyecta después).
+if (location.protocol === "https:") document.write('<script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"><\/script>');
+</script>
 <style>
 @font-face{font-family:Baloo;src:url(fonts/Baloo2.ttf),url(/fonts/Baloo2.ttf);font-weight:400 800}
 @font-face{font-family:Nunito;src:url(fonts/Nunito.ttf),url(/fonts/Nunito.ttf);font-weight:200 900}
@@ -219,6 +223,10 @@ var NS = "urn:x-cast:app.topo.tv";
 var S = null, lastKey = "", lastHtml = "", receivedAt = 0;
 
 document.getElementById("topIco").src = IMG.icon;
+
+// Errores a la vista (para diagnosticar en la tele).
+function showErr(m) { var c = document.getElementById("conn"); if (c) { c.style.color = "#FF7A6B"; c.style.fontSize = "30px"; c.textContent = "⚠ " + m; } }
+window.onerror = function (m, src, line) { showErr(m + " (" + line + ")"); };
 
 // ---------- Intro ----------
 var intro = document.getElementById("intro");
@@ -705,23 +713,30 @@ function receive(state) {
 
 // ---------- Conexión ----------
 if (CAST) {
-  var sc = document.createElement("script");
-  sc.src = "https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js";
-  sc.onload = function () {
-    var ctx = cast.framework.CastReceiverContext.getInstance();
-    ctx.addCustomMessageListener(NS, function (e) {
-      var d = e.data;
-      if (typeof d === "string") { try { d = JSON.parse(d); } catch (x) { return; } }
-      receive(d);
-    });
-    var o = new cast.framework.CastReceiverOptions();
-    o.disableIdleTimeout = true;
-    o.skipPlayersLoad = true;
-    o.customNamespaces = {}; o.customNamespaces[NS] = cast.framework.system.MessageType.JSON;
-    o.statusText = "Topo";
-    ctx.start(o);
+  var startCast = function () {
+    try {
+      var ctx = cast.framework.CastReceiverContext.getInstance();
+      ctx.addCustomMessageListener(NS, function (e) {
+        var d = e.data;
+        if (typeof d === "string") { try { d = JSON.parse(d); } catch (x) { return; } }
+        receive(d);
+      });
+      var o = new cast.framework.CastReceiverOptions();
+      o.disableIdleTimeout = true;
+      o.skipPlayersLoad = true;
+      o.customNamespaces = {}; o.customNamespaces[NS] = cast.framework.system.MessageType.JSON;
+      o.statusText = "Topo";
+      ctx.start(o);
+    } catch (e) { showErr("cast: " + (e && e.message)); }
   };
-  document.head.appendChild(sc);
+  if (window.cast && cast.framework) startCast();
+  else {
+    var sc = document.createElement("script");
+    sc.src = "https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js";
+    sc.onload = startCast;
+    sc.onerror = function () { showErr("cast: SDK"); };
+    document.head.appendChild(sc);
+  }
 } else if (/[?&]demo=/.test(location.search)) {
   // Vista de prueba: ?demo=<url de un JSON>
   fetch(decodeURIComponent(location.search.split("demo=")[1])).then(function (r) { return r.json(); }).then(receive);
