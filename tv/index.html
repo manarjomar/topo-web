@@ -292,7 +292,7 @@ function sceneLobby() {
       '</h1><p class="sub">' + T("El anfitrión lo elige en el paso 2.", "The host picks it in step 2.") + "</p></div></div>"
     : '<div class="mode"><div class="e">' + S.modeEmoji + '</div><div><div class="label">' + T("Modo de juego", "Game mode") + '</div><h1>' + esc(S.modeLabel) + '</h1><p class="sub">' + esc(S.modeDesc) + "</p></div></div>";
   var n = S.players.length, ps = S.pstats || {};
-  var cols = n <= 4 ? 2 : n <= 9 ? 3 : n <= 12 ? 4 : 5, small = n > 4;
+  var cols = n <= 4 ? 2 : n <= 9 ? 3 : n <= 12 ? 4 : 5, small = n > 6;
   var cards = S.players.map(function (p) {
     var st = ps[p.id] || {}, isNew = !seenCards[p.id];
     seenCards[p.id] = true;
