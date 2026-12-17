@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1C1430">
+<title>Topo · TV</title>
+<!--
+  Vista de mesa de Topo para la tele. La misma página sirve:
+  - en Google Cast (receptor alojado en topo-web/tv, por HTTPS): recibe el estado por el canal urn:x-cast:app.topo.tv;
+  - en la sala QR del móvil (http://IP:puerto/tv): consulta /api/tv cada segundo.
+  Solo muestra lo público: nunca la palabra ni quién es el topo antes de tiempo.
+  Fuente: app/src/main/assets/web/tv.html (repo topo). Se copia tal cual a topo-web/tv/index.html.
+-->
+<style>
+@font-face{font-family:Baloo;src:url(fonts/Baloo2.ttf);font-weight:400 800}
+@font-face{font-family:Nunito;src:url(fonts/Nunito.ttf);font-weight:200 900}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#1C1430;color:#fff;font-family:Nunito,system-ui,sans-serif;font-weight:700;overflow:hidden}
+/* Escenario fijo de 1920×1080 que se escala a la pantalla. */
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;overflow:hidden;
+  background:radial-gradient(1200px 700px at 85% -10%,#3A2C5E 0%,rgba(58,44,94,0) 60%),radial-gradient(900px 600px at -10% 110%,#2F2352 0%,rgba(47,35,82,0) 60%),#1C1430}
+.bg-color{position:absolute;inset:0;transition:background .6s ease;z-index:0}
+#top{position:absolute;left:64px;right:64px;top:40px;height:96px;display:flex;align-items:center;gap:24px;z-index:3}
+#top .ico{width:88px;height:88px;border-radius:24px}
+#top .logo{font-family:Baloo;font-weight:800;font-size:64px;color:#FFC845;-webkit-text-stroke:8px #0E0A1A;paint-order:stroke fill;line-height:1}
+.pill{display:inline-flex;align-items:center;gap:12px;background:rgba(42,31,69,.85);border-radius:999px;padding:12px 28px;font-size:30px;font-weight:800;white-space:nowrap}
+.pill .e{font-size:36px}
+#timer{margin-left:auto;font-family:Baloo;font-weight:800;font-size:56px;min-width:210px;justify-content:center;color:#FFC845;padding:6px 32px}
+#timer.low{color:#FF7A6B;animation:pulse 1s infinite}
+#timer[hidden]{display:none}
+#main{position:absolute;left:64px;right:64px;top:160px;bottom:56px;z-index:2}
+.enter>*{animation:rise .7s cubic-bezier(.2,.9,.3,1.2) both}
+.enter>*:nth-child(2){animation-delay:.08s}.enter>*:nth-child(3){animation-delay:.16s}.enter>*:nth-child(4){animation-delay:.24s}
+@keyframes rise{from{opacity:0;transform:translateY(40px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes pop{0%{opacity:0;transform:scale(.3) rotate(-12deg)}70%{transform:scale(1.15) rotate(4deg)}100%{opacity:1;transform:none}}
+@keyframes pulse{50%{transform:scale(1.06)}}
+@keyframes bob{50%{transform:translateY(-14px) rotate(-2deg)}}
+@keyframes grow{from{width:0}}
+@keyframes dots{0%{content:"."}33%{content:".."}66%{content:"..."}}
+h1,.h1{font-family:Baloo;font-weight:800;font-size:96px;line-height:1;margin:0}
+h2,.h2{font-family:Baloo;font-weight:800;font-size:60px;line-height:1.05;margin:0}
+.big{font-family:Baloo;font-weight:800;color:#FFC845;-webkit-text-stroke:12px #0E0A1A;paint-order:stroke fill;line-height:.95}
+.muted{color:#B9AFD0}.teal{color:#7FD3C4}.yellow{color:#FFC845}.coral{color:#FF7A6B}
+.sub{font-size:36px;color:#C9C1DE;line-height:1.3;margin:14px 0 0}
+.label{font-size:24px;font-weight:900;letter-spacing:3px;text-transform:uppercase;color:#B9AFD0;margin:0 0 16px}
+.panel{background:rgba(42,31,69,.88);border-radius:40px;padding:36px 40px}
+.av{border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:Baloo;font-weight:800;color:#1C1430;flex:none;position:relative}
+.ppl{display:flex;flex-wrap:wrap;gap:22px}
+.pp{display:flex;flex-direction:column;align-items:center;gap:10px;width:150px;text-align:center}
+.pp .n{font-size:28px;font-weight:900;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp.dim{opacity:.45}
+.tick{position:absolute;right:-6px;bottom:-6px;width:46px;height:46px;border-radius:50%;background:#7FD3C4;color:#1C1430;font-size:28px;display:flex;align-items:center;justify-content:center;border:5px solid #1C1430;animation:pop .5s both}
+.cols{display:flex;gap:56px;height:100%}
+.center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;height:100%}
+.mascot{animation:bob 3s ease-in-out infinite}
+/* Lobby */
+.qr{background:#fff;border-radius:44px;padding:34px;display:inline-block;box-shadow:0 30px 80px rgba(0,0,0,.4)}
+.qr svg{display:block;width:430px;height:430px}
+.room{font-family:Baloo;font-weight:800;font-size:64px;color:#FFC845;letter-spacing:8px;margin-top:22px}
+.mode{display:flex;gap:34px;align-items:center}
+.mode .e{font-size:120px;width:200px;height:200px;border-radius:50%;background:#2A1F45;display:flex;align-items:center;justify-content:center;flex:none}
+/* Reparto */
+.pass .to{font-size:150px;margin:18px 0 0;word-break:break-word}
+.pass .phone{font-size:130px;animation:bob 1.6s ease-in-out infinite}
+.strip{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:20px;flex-wrap:wrap}
+/* Pistas */
+.order{display:flex;gap:22px;flex-wrap:wrap;align-content:flex-start}
+.oc{background:rgba(42,31,69,.9);border-radius:32px;padding:20px 26px 20px 20px;display:flex;align-items:center;gap:18px;min-width:300px}
+.oc .num{font-family:Baloo;font-weight:800;font-size:44px;color:#B9AFD0;width:48px;text-align:center}
+.oc .n{font-size:38px;font-weight:900}
+.oc.first{background:#FFC845;color:#1C1430}.oc.first .num{color:#1C1430}
+.oc .tag{font-size:22px;font-weight:900;letter-spacing:2px;text-transform:uppercase}
+.banner{display:inline-flex;align-items:center;gap:20px;border-radius:999px;padding:16px 36px 16px 18px;font-size:36px;font-weight:900;color:#1C1430}
+/* Dibujo */
+#cv{background:#fff;border-radius:44px;box-shadow:0 30px 80px rgba(0,0,0,.45);width:820px;height:820px;flex:none}
+/* Emoji y Preguntas */
+.cards{display:grid;gap:26px}
+.pc{background:rgba(42,31,69,.92);border-radius:36px;padding:20px 18px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.pc .n{font-size:32px;font-weight:900}
+.pc .v{font-family:Baloo;font-weight:800;font-size:88px;line-height:1;color:#FFC845;animation:pop .6s both}
+.pc .em{font-size:120px;line-height:1.05;animation:pop .6s both}
+.pc .wait{font-size:30px;color:#B9AFD0}
+.pc.done{outline:5px solid #7FD3C4}
+.question{font-family:Baloo;font-weight:800;font-size:54px;line-height:1.1}
+.question .o{font-family:Nunito;font-size:30px;color:#B9AFD0;font-weight:700;margin-top:8px}
+/* Votación */
+.vc{background:rgba(42,31,69,.92);border-radius:36px;padding:28px 16px;display:flex;flex-direction:column;align-items:center;gap:14px;border:5px solid transparent;transition:all .4s}
+.vc.on{border-color:#7FD3C4;background:#2F2A55}
+.vc .n{font-size:34px;font-weight:900}
+.vc .s{font-size:26px;font-weight:900;color:#7FD3C4;min-height:34px}
+.vc .s.no{color:#B9AFD0}
+/* Última oportunidad */
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:34px}
+.opt{background:#fff;color:#1C1430;border-radius:36px;padding:34px;font-family:Baloo;font-weight:800;font-size:56px;text-align:center;border-bottom:12px solid #C9C1DE;line-height:1.05}
+.think::after{content:"...";animation:dots 1.5s steps(1) infinite}
+/* Resultado */
+.word{background:#fff;color:#1C1430;border-radius:40px;padding:30px 40px;border-bottom:12px solid #C9C1DE;margin-top:26px}
+.word .w{font-family:Baloo;font-weight:800;font-size:84px;line-height:1}
+.word .t{font-family:Baloo;font-weight:800;font-size:46px;color:#2F8F80;margin-top:6px}
+.word .x{font-size:28px;color:#6B5F86;margin-top:12px;line-height:1.3}
+.score{display:flex;align-items:center;gap:18px;margin:0 0 16px}
+.score .bar{height:62px;border-radius:999px;display:flex;align-items:center;justify-content:flex-end;padding:0 22px;font-family:Baloo;font-weight:800;font-size:38px;color:#1C1430;min-width:76px;animation:grow 1.4s cubic-bezier(.2,.9,.3,1) both}
+.score .n{width:230px;font-size:32px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.score .plus{font-family:Baloo;font-weight:800;font-size:36px;color:#7FD3C4;animation:pop .6s 1.2s both}
+.crown{font-size:40px;width:46px;text-align:center}
+.votes{display:flex;flex-wrap:wrap;gap:12px 26px;font-size:26px;color:#C9C1DE;margin-top:20px}
+.idle .ico{width:300px;height:300px;border-radius:80px;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+#conn{position:absolute;right:64px;bottom:22px;font-size:20px;color:#6B5F86;z-index:3}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="bg-color" id="bg"></div>
+  <div id="top" hidden>
+    <img class="ico" id="topIco" alt="">
+    <div class="logo">Topo</div>
+    <div class="pill" id="modePill"></div>
+    <div class="pill" id="roundPill" hidden></div>
+    <div class="pill" id="timer" hidden></div>
+  </div>
+  <div id="main"></div>
+  <div id="conn"></div>
+</div>
+<script>
+"use strict";
+var CAST = location.protocol === "https:";
+var BASE = CAST ? "" : "/";
+var IMG = { icon: BASE + "img/icono.webp", caught: BASE + "img/pillado.webp", quiet: BASE + "img/silencio.webp" };
+var NS = "urn:x-cast:app.topo.tv";
+var S = null, lastKey = "", lastHtml = "", receivedAt = 0;
+
+document.getElementById("topIco").src = IMG.icon;
+
+// ---------- Escala ----------
+function fit() {
+  var k = Math.min(innerWidth / 1920, innerHeight / 1080);
+  var st = document.getElementById("stage");
+  st.style.transform = "translate(" + ((innerWidth - 1920 * k) / 2) + "px," + ((innerHeight - 1080 * k) / 2) + "px) scale(" + k + ")";
+}
+addEventListener("resize", fit); fit();
+
+// ---------- Utilidades ----------
+function T(es, en) { return (S && S.lang === "en") ? en : es; }
+function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function P(id) { for (var i = 0; i < S.players.length; i++) if (S.players[i].id === id) return S.players[i]; return null; }
+function initial(n) { return esc((n || "?").trim().charAt(0).toUpperCase()); }
+function av(p, size, extra) {
+  if (!p) return "";
+  var s = size || 96;
+  return '<div class="av" style="width:' + s + 'px;height:' + s + 'px;font-size:' + Math.round(s * .5) + 'px;background:' + p.color + '">' + initial(p.name) + (extra || "") + "</div>";
+}
+function person(p, opts) {
+  opts = opts || {};
+  return '<div class="pp' + (opts.dim ? " dim" : "") + '">' + av(p, opts.size || 110, opts.tick ? '<div class="tick">✓</div>' : "") +
+    '<div class="n">' + esc(p.name) + "</div>" + (opts.below || "") + "</div>";
+}
+function grid(n) { return n <= 4 ? n : n <= 6 ? 3 : n <= 8 ? 4 : n <= 10 ? 5 : 6; }
+
+// ---------- Escenas ----------
+function sceneIdle() {
+  return '<div class="center idle"><img class="ico mascot" src="' + IMG.icon + '" alt="">' +
+    '<div class="big" style="font-size:150px;margin-top:40px">Topo</div>' +
+    '<p class="sub">Esperando al móvil… · Waiting for the phone…</p></div>';
+}
+
+function qrSvg(rows) {
+  var n = rows.length, d = "";
+  for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) if (rows[y].charAt(x) === "1") d += "M" + x + " " + y + "h1v1h-1z";
+  return '<svg viewBox="0 0 ' + n + " " + n + '" shape-rendering="crispEdges"><path fill="#1C1430" d="' + d + '"/></svg>';
+}
+
+function sceneLobby() {
+  var ps = S.players.map(function (p) { return person(p, { size: 120, below: S.scoring && p.score ? '<div class="yellow" style="font-size:26px">' + p.score + " pts</div>" : "" }); }).join("");
+  var left = '<div style="flex:1;display:flex;flex-direction:column;gap:44px">' +
+    '<div class="mode"><div class="e">' + S.modeEmoji + '</div><div><div class="label">' + T("Modo de juego", "Game mode") + '</div><h1>' + esc(S.modeLabel) + '</h1><p class="sub">' + esc(S.modeDesc) + "</p></div></div>" +
+    '<div><div class="label">' + T("Jugadores", "Players") + " · " + S.players.length + '</div><div class="ppl">' + (ps || '<p class="sub">' + T("Todavía no hay nadie.", "Nobody yet.") + "</p>") + "</div></div></div>";
+  var right;
+  if (S.join) {
+    right = '<div style="width:560px;text-align:center;align-self:center">' +
+      '<div class="qr">' + qrSvg(S.join.qr) + "</div>" +
+      '<div class="room">' + T("SALA ", "ROOM ") + esc(S.join.room) + "</div>" +
+      '<p class="sub" style="margin-top:6px">' + T("Escanea para jugar con tu móvil", "Scan to play on your phone") + "</p>" +
+      '<p class="muted" style="font-size:22px;margin:6px 0 0">' + esc(S.join.url) + "</p></div>";
+  } else {
+    right = '<div style="width:520px;text-align:center;align-self:center"><img class="mascot" src="' + IMG.icon + '" style="width:380px;border-radius:90px" alt="">' +
+      '<p class="sub">' + T("Preparando la partida…", "Setting up the game…") + "</p></div>";
+  }
+  return '<div class="cols">' + left + right + "</div>";
+}
+
+function sceneReveal() {
+  var h = S.hand, p = h ? P(h.id) : null;
+  var done = S.mode === "QUESTIONS" ? (S.replied || []) : null;
+  var strip = '<div class="strip">' + S.players.map(function (q) {
+    var ok = done ? done.indexOf(q.id) >= 0 && q.seen : q.seen;
+    return person(q, { size: 92, tick: ok, dim: !ok });
+  }).join("") + "</div>";
+  if (p && !h.holding) {
+    return '<div class="center pass" style="padding-bottom:200px"><div class="phone">📱</div>' +
+      '<div class="h2" style="color:#1C1430">' + T("Pásale el móvil a", "Pass the phone to") + "</div>" +
+      '<div class="big to">' + esc(p.name) + "</div></div>" + strip;
+  }
+  if (p && h.holding) {
+    return '<div class="center" style="padding-bottom:200px"><img class="mascot" src="' + IMG.quiet + '" style="height:400px" alt="">' +
+      '<h2 style="margin-top:20px">' + T(esc(p.name) + " está mirando su carta", esc(p.name) + " is looking at their card") + "</h2>" +
+      '<p class="sub">' + T("🤫 ¡Nada de mirar!", "🤫 No peeking!") + "</p></div>" + strip;
+  }
+  return '<div class="center" style="padding-bottom:200px"><img class="mascot" src="' + IMG.quiet + '" style="height:400px" alt="">' +
+    "<h2 style=\"margin-top:20px\">" + (S.mode === "QUESTIONS" ? T("Responded a vuestra pregunta en el móvil", "Answer your question on your phone") : T("Mirad vuestra carta en el móvil", "Check your card on your phone")) + "</h2>" +
+    '<p class="sub">' + T("En secreto. Cuando todos la hayan visto, empezamos.", "In secret. We start once everyone has seen it.") + "</p></div>" + strip;
+}
+
+function handBanner(text) {
+  var h = S.hand, p = h ? P(h.id) : null;
+  if (!p) return "";
+  return '<div class="banner" style="background:' + p.color + '">' + av(p, 64) + "📱 " + text.replace("{n}", esc(p.name)) + "</div>";
+}
+
+function orderCards(highlight) {
+  var order = S.order || [];
+  return '<div class="order">' + order.map(function (id, i) {
+    var p = P(id); if (!p) return "";
+    var first = highlight == null ? i === 0 : id === highlight;
+    return '<div class="oc' + (first ? " first" : "") + '"><div class="num">' + (i + 1) + "</div>" + av(p, 72) +
+      '<div><div class="n">' + esc(p.name) + "</div>" + (first && highlight == null ? '<div class="tag">' + T("Empieza", "Starts") + "</div>" : "") + "</div></div>";
+  }).join("") + "</div>";
+}
+
+var CLUE_TEXT = {
+  CLASSIC: ["Una palabra de pista cada uno, por orden.", "One clue word each, in order."],
+  SIMILAR: ["Una palabra de pista cada uno. ¡Ojo, el topo puede no saber que lo es!", "One clue word each. Careful: the mole may not know it!"],
+  FALSE_FRIENDS: ["Una pista cada uno. Cuidado con las palabras trampa.", "One clue each. Watch out for trap words."],
+  BABEL: ["🗼 Cada uno da su pista en su otro idioma.", "🗼 Everyone gives their clue in their other language."],
+  BRIDGE: ["🌉 Dad pistas que entienda quien está aprendiendo.", "🌉 Give clues the learners can understand."],
+  NO_LANGUAGE: ["🙊 Una pista cada uno, sin traducir.", "🙊 One clue each, no translating."],
+  HUM: ["🎵 Tararead la canción, unos segundos cada uno.", "🎵 Hum the song, a few seconds each."],
+  SOUNDS: ["🔊 Imitad el sonido por turnos.", "🔊 Take turns imitating the sound."]
+};
+
+function sceneClues() {
+  if (S.mode === "DRAWING") return sceneDrawing();
+  if (S.mode === "EMOJI") return sceneEmoji();
+  if (S.mode === "QUESTIONS") return sceneQuestions();
+  var t = CLUE_TEXT[S.mode] || CLUE_TEXT.CLASSIC;
+  return '<div style="display:flex;flex-direction:column;gap:40px;height:100%">' +
+    '<div><h1>' + T("Ronda de pistas", "Clue round") + '</h1><p class="sub">' + T(t[0], t[1]) + "</p></div>" +
+    orderCards(null) +
+    '<div style="margin-top:auto;display:flex;align-items:flex-end;gap:30px"><img class="mascot" src="' + IMG.icon + '" style="width:170px;border-radius:44px" alt="">' +
+    '<p class="sub" style="margin:0 0 20px">' + T("Cuando acabéis, a votar: ¿quién es el topo?", "When you're done, vote: who is the mole?") + "</p></div></div>";
+}
+
+function sceneDrawing() {
+  var d = S.drawer != null ? P(S.drawer) : null;
+  var turn = Math.min((S.drawTurn || 0) + 1, S.drawTotal || 1);
+  var right = d
+    ? '<div class="label">' + T("Trazo ", "Stroke ") + turn + T(" de ", " of ") + S.drawTotal + "</div>" +
+      '<div style="display:flex;align-items:center;gap:26px">' + av(d, 150) + '<div><div class="sub" style="margin:0">' + T("Le toca dibujar a", "Now drawing") + '</div><div class="h1" style="color:' + d.color + '">' + esc(d.name) + "</div></div></div>" +
+      '<p class="sub">' + T("Una sola línea, sin levantar el dedo.", "A single line, without lifting your finger.") + "</p>"
+    : '<h1>' + T("¡Obra terminada!", "Masterpiece done!") + '</h1><p class="sub">' + T("¿Quién ha dibujado sin saber qué era? A votar.", "Who drew without knowing what it was? Time to vote.") + "</p>";
+  return '<div class="cols"><canvas id="cv" width="820" height="820"></canvas><div style="flex:1;display:flex;flex-direction:column;gap:26px;justify-content:center">' + right +
+    '<div class="label" style="margin-top:30px">' + T("Orden", "Order") + "</div>" + orderCards(S.drawer) + "</div></div>";
+}
+
+function drawCanvas() {
+  var cv = document.getElementById("cv");
+  if (!cv || !S.strokes) return;
+  var g = cv.getContext("2d"), W = cv.width;
+  g.clearRect(0, 0, W, W);
+  g.lineCap = "round"; g.lineJoin = "round"; g.lineWidth = 12;
+  S.strokes.forEach(function (st) {
+    var xy = st.xy; if (xy.length < 4) return;
+    g.strokeStyle = st.c;
+    g.beginPath(); g.moveTo(xy[0] / 1000 * W, xy[1] / 1000 * W);
+    for (var i = 2; i + 1 < xy.length; i += 2) g.lineTo(xy[i] / 1000 * W, xy[i + 1] / 1000 * W);
+    g.stroke();
+  });
+}
+
+function sceneEmoji() {
+  var ems = S.emojis, done = S.emojiDone || [];
+  var cards = S.players.map(function (p) {
+    var e = ems ? ems[String(p.id)] : null;
+    var ok = done.indexOf(p.id) >= 0;
+    return '<div class="pc' + (ok && !ems ? " done" : "") + '">' + av(p, 84) + '<div class="n">' + esc(p.name) + "</div>" +
+      (e ? '<div class="em">' + esc(e) + "</div>" : '<div class="wait">' + (ok ? T("✓ Elegido", "✓ Picked") : T("Pensando…", "Thinking…")) + "</div>") + "</div>";
+  }).join("");
+  var head = ems
+    ? '<h1>' + T("¡Todos a la vez!", "All at once!") + '</h1><p class="sub">' + T("¿Qué emoji no encaja?", "Which emoji doesn't fit?") + "</p>"
+    : '<h1>' + T("Elegid vuestro emoji", "Pick your emoji") + '</h1><p class="sub">' + T("Se verán todos a la vez cuando hayáis elegido.", "They'll all show at once when everyone has picked.") + "</p>";
+  var banner = !ems ? handBanner(T("Le toca elegir a {n}", "{n}'s turn to pick")) : "";
+  return '<div style="display:flex;flex-direction:column;gap:30px;height:100%"><div style="display:flex;align-items:flex-end;gap:40px"><div style="flex:1">' + head + "</div>" + banner + "</div>" +
+    '<div class="cards" style="grid-template-columns:repeat(' + grid(S.players.length) + ',1fr)">' + cards + "</div></div>";
+}
+
+function sceneQuestions() {
+  var q = S.question || {}, r = S.replies || {};
+  var main = S.lang === "en" ? q.en : q.es, other = S.lang === "en" ? q.es : q.en;
+  var cards = S.players.map(function (p) {
+    var v = r[String(p.id)];
+    return '<div class="pc">' + av(p, 84) + '<div class="n">' + esc(p.name) + "</div>" + (v != null ? '<div class="v">' + esc(v) + "</div>" : '<div class="wait">—</div>') + "</div>";
+  }).join("");
+  return '<div style="display:flex;flex-direction:column;gap:34px;height:100%"><div class="panel"><div class="label">' + T("La pregunta era", "The question was") + '</div><div class="question">' + esc(main) +
+    (other && other !== main ? '<div class="o">' + esc(other) + "</div>" : "") + "</div></div>" +
+    '<div class="cards" style="grid-template-columns:repeat(' + grid(S.players.length) + ',1fr)">' + cards + "</div>" +
+    '<p class="sub" style="margin:0">' + T("¿Qué respuesta no encaja? Debatid… y a votar.", "Which answer doesn't fit? Discuss… then vote.") + "</p></div>";
+}
+
+function sceneBridge() {
+  return '<div class="center"><div style="font-size:150px">🌉</div><h1>' + T("Puente", "Bridge") + '</h1><p class="sub">' +
+    T("Quienes aprenden marcan qué pistas han entendido.", "Learners mark which clues they understood.") + "</p>" +
+    '<div style="margin-top:40px">' + handBanner(T("Móvil para {n}", "Phone to {n}")) + "</div></div>";
+}
+
+function sceneVote() {
+  var n = S.players.length, voted = S.votedCount || 0;
+  var cards = S.players.map(function (p) {
+    return '<div class="vc' + (p.voted ? " on" : "") + '">' + av(p, 130, p.voted ? '<div class="tick">✓</div>' : "") + '<div class="n">' + esc(p.name) + "</div>" +
+      '<div class="s' + (p.voted ? "" : " no") + '">' + (p.voted ? T("Ha votado", "Voted") : T("Pensando…", "Thinking…")) + "</div></div>";
+  }).join("");
+  return '<div style="display:flex;flex-direction:column;gap:34px;height:100%"><div style="display:flex;align-items:flex-end;gap:40px">' +
+    '<div style="flex:1"><h1>' + T("¿Quién es el topo?", "Who is the mole?") + '</h1><p class="sub">' + voted + T(" de ", " of ") + n + T(" votos. Nadie sabe a quién.", " votes in. Nobody knows for whom.") + "</p></div>" +
+    handBanner(T("Le toca votar a {n}", "{n}'s turn to vote")) + "</div>" +
+    '<div class="cards" style="grid-template-columns:repeat(' + grid(n) + ',1fr)">' + cards + "</div></div>";
+}
+
+function sceneLastChance() {
+  var lc = S.lastChance || {}, p = P(lc.id);
+  var opts = (lc.options || []).map(function (o) { return '<div class="opt">' + esc(o) + "</div>"; }).join("");
+  return '<div class="cols"><div style="width:620px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">' +
+    '<img class="mascot" src="' + IMG.caught + '" style="height:520px" alt="">' +
+    '<div class="big" style="font-size:96px;margin-top:10px">' + T("¡Pillado!", "Caught!") + "</div></div>" +
+    '<div style="flex:1;display:flex;flex-direction:column;justify-content:center">' +
+    (p ? '<div style="display:flex;align-items:center;gap:24px">' + av(p, 110) + '<h2>' + T(esc(p.name) + " era el topo", esc(p.name) + " was the mole") + "</h2></div>" : "") +
+    '<p class="sub">' + T("Última oportunidad: si adivina la palabra, se lleva puntos.", "Last chance: guess the word to win points.") + "</p>" +
+    '<div class="opts">' + opts + "</div>" +
+    '<p class="sub think" style="margin-top:30px">' + T("Pensando", "Thinking") + "</p></div></div>";
+}
+
+function sceneResult() {
+  var r = S.result || {}, acc = P(r.accused);
+  var topos = (r.topos || []).map(P).filter(Boolean);
+  var head, color, img;
+  if (r.caught && r.guessed) { head = T("¡Pillado… pero adivinó!", "Caught… but guessed it!"); color = "#FFC845"; img = IMG.caught; }
+  else if (r.caught) { head = T("¡Topo pillado!", "Mole caught!"); color = "#7FD3C4"; img = IMG.caught; }
+  else if (r.tie) { head = T("¡Empate! El topo se escapa", "A tie! The mole escapes"); color = "#FF7A6B"; img = IMG.quiet; }
+  else { head = T("¡El topo se ha escapado!", "The mole got away!"); color = "#FF7A6B"; img = IMG.quiet; }
+
+  var en = S.lang === "en";
+  var w = "", t = "", x = "";
+  if (r.kind === "QUESTION") {
+    w = en ? r.en : r.es; t = "";
+    x = T("El topo tenía: ", "The mole had: ") + esc(en ? r.topoEn : r.topoEs);
+  } else if (r.kind === "SOUND") {
+    w = en ? r.en : r.es; t = en ? r.es : r.en;
+    x = r.topoEs ? T("El topo oyó: ", "The mole heard: ") + esc(en ? r.topoEn : r.topoEs) : T("El topo no oyó nada.", "The mole heard nothing.");
+  } else {
+    w = en ? r.en : r.es; t = en ? r.es : r.en;
+    if (r.trap) x = T("Palabra trampa: ", "Trap word: ") + esc(r.trap) + (r.trapEs ? " (" + esc(r.trapEs) + ")" : "");
+  }
+  if (r.guess) x += (x ? "<br>" : "") + T("Dijo: ", "Guessed: ") + "<b>" + esc(r.guess) + "</b> " + (r.guessed ? "✅" : "❌");
+  var label = r.kind === "QUESTION" ? T("La pregunta era", "The question was") : r.kind === "SOUND" ? T("El sonido era", "The sound was") : T("La palabra era", "The word was");
+  var wordBox = '<div class="word"><div class="label" style="color:#6B5F86;margin-bottom:8px">' + label + '</div><div class="w"' + (r.kind === "QUESTION" ? ' style="font-size:50px;line-height:1.1"' : "") + ">" + esc(w) + "</div>" +
+    (t && t !== w ? '<div class="t">' + esc(t) + "</div>" : "") + (x ? '<div class="x">' + x + "</div>" : "") + "</div>";
+
+  var votes = (r.votes || []).map(function (v) { var a = P(v[0]), b = P(v[1]); return a && b ? "<span>" + esc(a.name) + " → " + esc(b.name) + "</span>" : ""; }).join("");
+
+  var left = '<div style="flex:1.15;display:flex;flex-direction:column">' +
+    '<div style="display:flex;align-items:center;gap:30px"><img class="mascot" src="' + img + '" style="height:300px" alt="">' +
+    '<div><div class="big" style="font-size:88px;color:' + color + '">' + head + "</div>" +
+    '<div style="display:flex;align-items:center;gap:16px;margin-top:20px;flex-wrap:wrap"><span class="sub" style="margin:0">' + (topos.length > 1 ? T("Los topos:", "The moles:") : T("El topo:", "The mole:")) + "</span>" +
+    topos.map(function (p) { return '<span style="display:inline-flex;align-items:center;gap:12px;font-size:40px;font-weight:900">' + av(p, 64) + esc(p.name) + "</span>"; }).join("") + "</div></div></div>" +
+    wordBox + (votes ? '<div class="votes"><span class="muted">' + T("Votos:", "Votes:") + "</span>" + votes + "</div>" : "") + "</div>";
+
+  var right = "";
+  if (S.scoring) {
+    var plus = {}; (r.points || []).forEach(function (q) { plus[q.id] = (plus[q.id] || 0) + q.p; });
+    var ps = S.players.slice().sort(function (a, b) { return b.score - a.score; });
+    var max = Math.max(1, ps.length ? ps[0].score : 1);
+    right = '<div class="panel" style="flex:.85;align-self:flex-start;max-height:100%;overflow:hidden"><div class="label">' + T("Marcador · ronda ", "Scores · round ") + S.roundNo + "</div>" +
+      ps.slice(0, 10).map(function (p, i) {
+        var wpx = 70 + Math.round(330 * p.score / max);
+        return '<div class="score"><div class="crown">' + (i === 0 && p.score > 0 ? "👑" : "") + '</div><div class="n">' + esc(p.name) + "</div>" +
+          '<div class="bar" style="width:' + wpx + "px;background:" + p.color + ";animation-delay:" + (i * 0.08) + 's">' + p.score + "</div>" +
+          (plus[p.id] ? '<div class="plus">+' + plus[p.id] + "</div>" : "") + "</div>";
+      }).join("") + "</div>";
+  }
+  return '<div class="cols">' + left + right + "</div>";
+}
+
+// ---------- Pintar ----------
+function sceneKey() {
+  if (!S) return "idle";
+  var k = S.phase + "|" + S.roundNo;
+  if (S.phase === "REVEAL" && S.hand) k += "|" + S.hand.id + "|" + S.hand.holding;
+  if (S.phase === "CLUES" && S.mode === "EMOJI") k += "|" + (S.emojis ? "all" : "");
+  if (S.phase === "LOBBY") k += "|" + (S.join ? "qr" : "");
+  return k;
+}
+
+function render() {
+  var main = document.getElementById("main"), top = document.getElementById("top"), bg = document.getElementById("bg");
+  var html;
+  if (!S) { html = sceneIdle(); top.hidden = true; }
+  else {
+    top.hidden = false;
+    document.getElementById("modePill").innerHTML = '<span class="e">' + S.modeEmoji + "</span>" + esc(S.modeLabel);
+    var rp = document.getElementById("roundPill");
+    rp.hidden = !(S.roundNo > 0 && S.phase !== "LOBBY");
+    rp.textContent = T("Ronda ", "Round ") + S.roundNo;
+    html = ({ LOBBY: sceneLobby, REVEAL: sceneReveal, CLUES: sceneClues, BRIDGE: sceneBridge, VOTE: sceneVote, LAST_CHANCE: sceneLastChance, RESULT: sceneResult }[S.phase] || sceneIdle)();
+  }
+  // Fondo del color del jugador al pasarle el móvil.
+  var passing = S && S.phase === "REVEAL" && S.hand && !S.hand.holding && P(S.hand.id);
+  bg.style.background = passing ? P(S.hand.id).color : "transparent";
+  document.documentElement.lang = S && S.lang === "en" ? "en" : "es";
+
+  var key = sceneKey();
+  if (key !== lastKey) {
+    main.className = ""; void main.offsetWidth; main.className = "enter";
+    lastKey = key; lastHtml = "";
+  }
+  if (html !== lastHtml) { main.innerHTML = html; lastHtml = html; }
+  drawCanvas();
+  tick();
+}
+
+function tick() {
+  var el = document.getElementById("timer");
+  if (!S || S.timerLeft == null || S.phase !== "CLUES") { el.hidden = true; return; }
+  var left = Math.max(0, S.timerLeft - (Date.now() - receivedAt));
+  var s = Math.ceil(left / 1000);
+  el.hidden = false;
+  el.textContent = "⏱ " + Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
+  el.className = "pill" + (s <= 10 ? " low" : "");
+}
+setInterval(tick, 250);
+
+function receive(state) {
+  if (!state || !state.phase) return;
+  S = state; receivedAt = Date.now();
+  render();
+}
+
+// ---------- Conexión ----------
+if (CAST) {
+  var sc = document.createElement("script");
+  sc.src = "https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js";
+  sc.onload = function () {
+    var ctx = cast.framework.CastReceiverContext.getInstance();
+    ctx.addCustomMessageListener(NS, function (e) {
+      var d = e.data;
+      if (typeof d === "string") { try { d = JSON.parse(d); } catch (x) { return; } }
+      receive(d);
+    });
+    var o = new cast.framework.CastReceiverOptions();
+    o.disableIdleTimeout = true;
+    o.skipPlayersLoad = true;
+    o.customNamespaces = {}; o.customNamespaces[NS] = cast.framework.system.MessageType.JSON;
+    o.statusText = "Topo";
+    ctx.start(o);
+  };
+  document.head.appendChild(sc);
+} else if (/[?&]demo=/.test(location.search)) {
+  // Vista de prueba: ?demo=<url de un JSON>
+  fetch(decodeURIComponent(location.search.split("demo=")[1])).then(function (r) { return r.json(); }).then(receive);
+} else {
+  var fails = 0;
+  (function poll() {
+    fetch("/api/tv", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (d) {
+      fails = 0; document.getElementById("conn").textContent = ""; receive(d);
+    }).catch(function () {
+      if (++fails > 3) document.getElementById("conn").textContent = T("Sin conexión con el móvil…", "Lost connection to the phone…");
+    }).then(function () { setTimeout(poll, 800); });
+  })();
+}
+render();
+</script>
+</body>
+</html>
