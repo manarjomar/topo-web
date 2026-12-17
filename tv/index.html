@@ -192,6 +192,7 @@ h2,.h2{font-family:Baloo;font-weight:800;font-size:60px;line-height:1.05;margin:
 </style>
 </head>
 <body>
+<div id="vp" style="position:fixed;top:0;left:0;right:0;bottom:0;visibility:hidden;pointer-events:none"></div>
 <div id="stage">
   <div class="bg-color" id="bg"></div>
   <div id="top" hidden>
@@ -203,6 +204,7 @@ h2,.h2{font-family:Baloo;font-weight:800;font-size:60px;line-height:1.05;margin:
   </div>
   <div id="main"></div>
   <div id="conn"></div>
+  <div id="dbg" style="position:absolute;left:64px;bottom:22px;font-size:18px;color:#4A3F66;z-index:3"></div>
   <button id="snd" hidden>🔊 Activar sonido · Enable sound</button>
   <div id="intro">
     <div class="halo"></div>
@@ -251,13 +253,22 @@ function endIntro(now) {
 // Las teles con Cast llevan a veces un navegador antiguo: medidas de respaldo,
 // prefijo -webkit- y varios reintentos hasta que la pantalla tiene tamaño.
 function fit() {
-  var de = document.documentElement;
-  var w = window.innerWidth || de.clientWidth || screen.width || 1920;
-  var h = window.innerHeight || de.clientHeight || screen.height || 1080;
+  // Algunas teles dicen tener 1920 px de ancho pero pintan en 960 (densidad 2):
+  // se toma la medida más pequeña de las que da el navegador.
+  var de = document.documentElement, vp = document.getElementById("vp"), vv = window.visualViewport;
+  var ws = [window.innerWidth, de.clientWidth, vp && vp.offsetWidth, vv && vv.width];
+  var hs = [window.innerHeight, de.clientHeight, vp && vp.offsetHeight, vv && vv.height];
+  if (screen.width >= screen.height) { ws.push(screen.width); hs.push(screen.height); }
+  var w = 0, h = 0, i;
+  for (i = 0; i < ws.length; i++) if (ws[i] > 0 && (!w || ws[i] < w)) w = ws[i];
+  for (i = 0; i < hs.length; i++) if (hs[i] > 0 && (!h || hs[i] < h)) h = hs[i];
+  w = w || 1920; h = h || 1080;
   var k = Math.min(w / 1920, h / 1080);
   var st = document.getElementById("stage");
   var t = "translate(" + ((w - 1920 * k) / 2) + "px," + ((h - 1080 * k) / 2) + "px) scale(" + k + ")";
   st.style.webkitTransform = t; st.style.transform = t;
+  window.fitInfo = Math.round(w) + "×" + Math.round(h) + " · " + (window.devicePixelRatio || 1) + "x · " + window.innerWidth + "/" + de.clientWidth + "/" + (vp && vp.offsetWidth) + "/" + screen.width;
+  var d = document.getElementById("dbg"); if (d) d.textContent = fitInfo;
 }
 addEventListener("resize", fit); addEventListener("load", fit); fit();
 setTimeout(fit, 300); setTimeout(fit, 1500); setTimeout(fit, 5000);
