@@ -13,8 +13,8 @@
   Fuente: app/src/main/assets/web/tv.html (repo topo). Se copia tal cual a topo-web/tv/index.html.
 -->
 <style>
-@font-face{font-family:Baloo;src:url(fonts/Baloo2.ttf);font-weight:400 800}
-@font-face{font-family:Nunito;src:url(fonts/Nunito.ttf);font-weight:200 900}
+@font-face{font-family:Baloo;src:url(fonts/Baloo2.ttf),url(/fonts/Baloo2.ttf);font-weight:400 800}
+@font-face{font-family:Nunito;src:url(fonts/Nunito.ttf),url(/fonts/Nunito.ttf);font-weight:200 900}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0;height:100%;background:#1C1430;color:#fff;font-family:Nunito,system-ui,sans-serif;font-weight:700;overflow:hidden}
@@ -94,6 +94,7 @@ h2,.h2{font-family:Baloo;font-weight:800;font-size:60px;line-height:1.05;margin:
 /* Última oportunidad */
 .opts{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:34px}
 .opt{background:#fff;color:#1C1430;border-radius:36px;padding:34px;font-family:Baloo;font-weight:800;font-size:56px;text-align:center;border-bottom:12px solid #C9C1DE;line-height:1.05}
+.opt .tr{font-family:Baloo;font-size:36px;color:#2F8F80;margin-top:6px}
 .think::after{content:"...";animation:dots 1.5s steps(1) infinite}
 /* Resultado */
 .word{background:#fff;color:#1C1430;border-radius:40px;padding:30px 40px;border-bottom:12px solid #C9C1DE;margin-top:26px}
@@ -327,7 +328,11 @@ function sceneVote() {
 
 function sceneLastChance() {
   var lc = S.lastChance || {}, p = P(lc.id);
-  var opts = (lc.options || []).map(function (o) { return '<div class="opt">' + esc(o) + "</div>"; }).join("");
+  var other = lc.optionsOther || [];
+  var opts = (lc.options || []).map(function (o, i) {
+    var t = other[i];
+    return '<div class="opt">' + esc(o) + (t && t.toLowerCase() !== o.toLowerCase() ? '<div class="tr">' + esc(t) + "</div>" : "") + "</div>";
+  }).join("");
   return '<div class="cols"><div style="width:620px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">' +
     '<img class="mascot" src="' + IMG.caught + '" style="height:520px" alt="">' +
     '<div class="big" style="font-size:96px;margin-top:10px">' + T("¡Pillado!", "Caught!") + "</div></div>" +
