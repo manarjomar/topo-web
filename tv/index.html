@@ -347,7 +347,7 @@ function sceneResult() {
   var r = S.result || {}, acc = P(r.accused);
   var topos = (r.topos || []).map(P).filter(Boolean);
   var head, color, img;
-  if (r.caught && r.guessed) { head = T("¡Pillado… pero adivinó!", "Caught… but guessed it!"); color = "#FFC845"; img = IMG.caught; }
+  if (r.caught && r.guessed) { head = T("¡Pillado… pero adivinó!", "Caught… but guessed it!"); color = "#FFC845"; img = IMG.quiet; }
   else if (r.caught) { head = T("¡Topo pillado!", "Mole caught!"); color = "#7FD3C4"; img = IMG.caught; }
   else if (r.tie) { head = T("¡Empate! El topo se escapa", "A tie! The mole escapes"); color = "#FF7A6B"; img = IMG.quiet; }
   else { head = T("¡El topo se ha escapado!", "The mole got away!"); color = "#FF7A6B"; img = IMG.quiet; }
