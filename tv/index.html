@@ -198,6 +198,27 @@ h2,.h2{font-family:Baloo;font-weight:800;font-size:60px;line-height:1.05;margin:
 .board .ns{font-size:22px;color:#E4DEF2;white-space:nowrap}
 .mode.sm .e{width:130px;height:130px;font-size:76px}.mode.sm h1{font-size:64px;margin:0}.mode.sm .sub{font-size:28px;margin-top:6px}
 .lcards.sm{gap:14px;margin-top:14px}.lcards.xs{gap:10px}.lcards.xs .tt{display:none}.lcards.xs .card{padding:8px 10px}.lcards.xs .av{width:48px!important;height:48px!important;font-size:24px!important}.lcards.sm .card{padding:10px 12px;gap:10px}.lcards.sm .nm{font-size:24px}.lcards.sm .tt{font-size:18px}.lcards.sm .ns{font-size:18px;gap:2px 10px}.lcards.sm .ns b{font-size:22px}
+/* Configuración de la partida (paso 2) */
+.cfg{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.cfg .c{background:rgba(42,31,69,.9);border-radius:999px;padding:10px 22px;font-size:26px;font-weight:800;color:#E4DEF2;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.cfg .c b{color:#FFC845;font-weight:900}
+.cfg .c.cats{white-space:normal;border-radius:28px}
+.mode.sm+.cfg{margin-top:4px}.mode.sm+.cfg .c{font-size:22px;padding:8px 16px}
+/* Tutorial («¿Cómo se juega?» abierto en el móvil) */
+.tut{display:flex;gap:56px;height:100%}
+.tut .l{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
+.tut .r{width:820px;flex:none;display:flex;flex-direction:column;justify-content:center;gap:16px}
+.tut h1{font-size:84px;margin:6px 0 0}
+.tut .desc{font-size:38px;color:#FFC845;line-height:1.25;margin:18px 0 0}
+.tut .txt{font-size:42px;line-height:1.35;color:#fff;margin:26px 0 0}
+.tut .row{display:flex;align-items:center;gap:20px;background:rgba(42,31,69,.92);border-radius:28px;padding:14px 22px}
+.tut .row .nm{font-size:32px;font-weight:900;width:130px;flex:none}
+.tut .row .tx{font-size:32px;font-weight:900;color:#FFC845;flex:1;text-align:right}
+.tut .row.topo{outline:4px solid #FF7A6B}.tut .row.topo .tx{color:#FF7A6B}
+.tut .bub{background:#fff;color:#1C1430;border-radius:26px;padding:10px 22px;font-size:32px;font-weight:900}
+.tut .dots2{display:flex;gap:10px;margin-top:40px}
+.tut .dots2 i{display:block;height:16px;width:16px;border-radius:99px;background:#3A2C5E}
+.tut .dots2 i.on{width:52px;background:#FFC845}
 </style>
 </head>
 <body>
@@ -384,6 +405,7 @@ function sceneLobby() {
       av(p, small ? 64 : 84) + '<div style="min-width:0;flex:1"><div class="nm">' + esc(p.name) + '</div><div class="tt">' + esc(st.games ? title || "" : "") + "</div>" + nums + hist + "</div></div>";
   }).join("");
   if (small) mode = mode.replace('class="mode', 'class="mode sm');
+  if (S.setup && !lb.modePending) mode += setupChips(S.setup);
   var left = '<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:' + (small ? 16 : 40) + 'px">' + mode +
     '<div><div class="label">' + T("Jugadores", "Players") + " · " + n + "</div>" +
     (!n && S.session ? sessionBoard(true) : n ? '<div class="lcards' + (small ? " sm" : "") + (n > 12 ? " xs" : "") + '" style="grid-template-columns:repeat(' + cols + ',minmax(0,1fr))">' + cards + "</div>"
@@ -401,6 +423,40 @@ function sceneLobby() {
       '<p class="sub">' + T("Esperando jugadores…", "Waiting for players…") + "</p></div>";
   }
   return '<div class="cols">' + left + right + "</div>";
+}
+
+// Configuración de la partida que se está preparando (paso 2).
+function setupChips(c) {
+  var out = [];
+  if (c.cats && c.cats.length) {
+    var shown = c.cats.slice(0, 6).map(esc).join(", ") + (c.cats.length > 6 ? " +" + (c.cats.length - 6) : "");
+    out.push('<div class="c cats">🗂️ ' + esc(c.catsLabel) + ": <b>" + shown + "</b></div>");
+  }
+  out.push('<div class="c">🕵️ ' + T("Topos", "Moles") + ": <b>" + c.topos + "</b>" + (c.toposAuto ? " (auto)" : "") + "</div>");
+  if (c.time) out.push('<div class="c">⏱ ' + T("Debate", "Discussion") + ": <b>" + esc(c.time) + "</b></div>");
+  out.push('<div class="c">🎚️ ' + T("Dificultad", "Difficulty") + ": <b>" + esc(c.diff) + "</b></div>");
+  out.push('<div class="c">💡 ' + T("Pista para el topo", "Hint for the mole") + ": <b>" + (c.hint ? T("sí", "yes") : T("no", "no")) + "</b></div>");
+  if (c.last) out.push('<div class="c">🎯 ' + T("Última oportunidad", "Last chance") + ": <b>" + esc(c.last) + "</b></div>");
+  out.push('<div class="c">🏅 ' + T("Puntos", "Points") + ": <b>" + (c.scoring ? T("sí", "yes") : T("no", "no")) + "</b></div>");
+  return '<div class="cfg">' + out.join("") + "</div>";
+}
+
+// «¿Cómo se juega?» abierto en el móvil: el mismo paso, en grande, para que lo lea todo el grupo.
+function sceneTutorial() {
+  var t = S.tutorial, dots = "";
+  for (var i = 1; i <= t.of; i++) dots += '<i class="' + (i === t.step ? "on" : "") + '"></i>';
+  var rows = (t.seen || []).map(function (s) {
+    return '<div class="row' + (s.topo ? " topo" : "") + '">' + av({ name: s.who, color: s.color }, 60) + '<div class="nm">' + esc(s.who) + '</div><div class="tx">' + esc(s.text) + "</div></div>";
+  }).join("");
+  if (t.clues && t.clues.length) {
+    rows += '<div class="label" style="margin:10px 0 0">' + T("Pistas", "Clues") + "</div>" + t.clues.map(function (c) {
+      return '<div class="row"><div class="nm">' + esc(c.who) + '</div><div class="bub">' + esc(c.text) + "</div></div>";
+    }).join("");
+  }
+  return '<div class="tut"><div class="l"><div class="label">' + T("Cómo se juega", "How to play") + " · " + esc(t.mode) + " · " + t.step + T(" de ", " of ") + t.of + "</div>" +
+    "<h1>" + esc(t.title) + "</h1>" + (t.desc ? '<p class="desc">' + esc(t.desc) + "</p>" : "") +
+    '<p class="txt">' + esc(t.text) + '</p><div class="dots2">' + dots + "</div></div>" +
+    (rows ? '<div class="r">' + rows + "</div>" : '<div class="r" style="align-items:center"><img class="mascot" src="' + IMG.icon + '" style="width:340px;border-radius:84px" alt=""></div>') + "</div>";
 }
 
 // Clasificación de la sesión de tele (desde que se conectó): entre partidas, para mantener la emoción.
@@ -728,6 +784,7 @@ function sfx(name, v) {
 // ---------- Pintar ----------
 function sceneKey() {
   if (!S) return "idle";
+  if (S.tutorial) return "tut|" + S.tutorial.mode + "|" + S.tutorial.step;
   var k = S.phase + "|" + S.roundNo;
   if (S.phase === "REVEAL" && S.hand) k += "|" + S.hand.id + "|" + S.hand.holding;
   if (S.phase === "CLUES" && S.mode === "EMOJI") k += "|" + (S.emojis ? "all" : "");
@@ -748,7 +805,7 @@ function render() {
     var rp = document.getElementById("roundPill");
     rp.hidden = !(S.roundNo > 0 && S.phase !== "LOBBY");
     rp.textContent = T("Ronda ", "Round ") + S.roundNo;
-    html = (S.phase === "LOBBY" && S.stats) ? sceneStats() : ({ LOBBY: sceneLobby, REVEAL: sceneReveal, CLUES: sceneClues, BRIDGE: sceneBridge, VOTE: sceneVote, LAST_CHANCE: sceneLastChance, RESULT: sceneResult }[S.phase] || sceneIdle)();
+    html = S.tutorial ? sceneTutorial() : (S.phase === "LOBBY" && S.stats) ? sceneStats() : ({ LOBBY: sceneLobby, REVEAL: sceneReveal, CLUES: sceneClues, BRIDGE: sceneBridge, VOTE: sceneVote, LAST_CHANCE: sceneLastChance, RESULT: sceneResult }[S.phase] || sceneIdle)();
   }
   // Marco del color del jugador al pasarle el móvil
   var passing = S && S.phase === "REVEAL" && S.hand && !S.hand.holding && P(S.hand.id);
